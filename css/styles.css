@@ -185,6 +185,7 @@ nav {
 .tag-pipes      { background: rgba(224,159,62,0.1);  color: var(--accent); }
 .tag-dotfiles   { background: rgba(62,201,167,0.1);  color: var(--teal); }
 .tag-ebpf       { background: rgba(224,108,96,0.1);  color: var(--coral); }
+.tag-nix        { background: rgba(212,145,94,0.1);  color: var(--warm); }
 
 /* Project cards */
 .proj-card {
