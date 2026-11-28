@@ -1014,6 +1014,200 @@ rule: Shell in Container
 
 <p>If you administer Linux systems in 2026, eBPF is already part of your life even if you don't know it — your container orchestrator probably uses it under the hood. The tools in the <a href="#" onclick="navigate('commands');return false;">Commands</a> section like <code>ss</code>, <code>top</code> and <code>ps</code> show you what happens in userspace; eBPF shows you what happens <strong>inside</strong> the kernel. It's the next level of visibility.</p>`
     }
+  },
+  /* ===================== OCTOBER 2026 ===================== */
+  {
+    tag:'nix', tagClass:'tag-nix', date:'2026-10-24',
+    es:{
+      title:'Nix: Tu Sistema como Código Declarativo',
+      excerpt:'Nix y NixOS tratan tu sistema entero como código: cada paquete, configuración y servicio se declara en un archivo reproducible. Reproducibilidad total, rollback instantáneo y un solo comando para clonar tu setup.',
+      content:`
+<p>En agosto hablamos de <a href="#" onclick="navigate('blog');return false;">dotfiles</a>: versionar tu configuración con Git. Pero ¿qué pasa con el resto del sistema? Los paquetes que tienes instalados, los servicios que corren, tu entorno de desarrollo... todo eso también es configuración, y en la mayoría de distros es imposible de reproducir exactamente. <strong>Nix</strong> lo cambia: trata tu sistema entero como código declarativo.</p>
+
+<h2>La idea: todo es una función pura</h2>
+<p>Nix es un gestor de paquetes que instala cada versión de cada paquete en su propio directorio único dentro de <code>/nix/store</code> — por ejemplo, <code>/nix/store/a3b2c1-bash-5.2.15</code>. No hay un <code>/usr/bin/bash</code> compartido; cada programa ve exactamente las dependencias que necesita. Las builds son <strong>funciones puras</strong>: mismas entradas, misma salida, sin side effects.</p>
+
+<h2>Qué puede gestionar Nix</h2>
+<div class="art-chart">
+  <div class="bar-row"><span class="bar-label">Paquetes del sistema</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#e09f3e"></div></div><span class="bar-val">Total</span></div>
+  <div class="bar-row"><span class="bar-label">Dotfiles (home-manager)</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:#3ec9a7"></div></div><span class="bar-val">Tu home</span></div>
+  <div class="bar-row"><span class="bar-label">Entornos de dev</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:#e06c60"></div></div><span class="bar-val">Repro</span></div>
+  <div class="bar-row"><span class="bar-label">Servicios (NixOS)</span><div class="bar-track"><div class="bar-fill" style="width:80%;background:#d4915e"></div></div><span class="bar-val">Systemd</span></div>
+  <div class="bar-row"><span class="bar-label">Usuarios y grupos</span><div class="bar-track"><div class="bar-fill" style="width:70%;background:#8cb369"></div></div><span class="bar-val">Declarativo</span></div>
+  <div class="bar-row"><span class="bar-label">Secretos (sops-nix)</span><div class="bar-track"><div class="bar-fill" style="width:55%;background:#e09f3e"></div></div><span class="bar-val">Cifrado</span></div>
+</div>
+
+<h2>/nix/store y las generaciones</h2>
+<p>Como cada versión vive en su propia ruta en <code>/nix/store</code>, instalar algo nuevo nunca sobrescribe lo anterior. Cada cambio crea una <strong>generación</strong>. Si algo se rompe, vuelves a la generación anterior con un comando:</p>
+
+<pre><code># Volver a la configuración anterior del sistema
+nixos-rebuild switch --rollback
+
+# Volver al perfil anterior de paquetes de tu usuario
+nix profile rollback</code></pre>
+
+<p>No hay "desinstalar y rezar". Cada generación es inmutable y siempre está ahí. Es como tener Time Machine para tu sistema operativo.</p>
+
+<h2>NixOS: la distro declarativa</h2>
+<p><a href="https://github.com/NixOS/nixpkgs" target="_blank" rel="noopener">NixOS</a> es una distribución Linux donde TODO —paquetes, servicios, usuarios, red, kernel— se declara en un archivo: <code>/etc/nixos/configuration.nix</code>. Un ejemplo mínimo:</p>
+
+<pre><code># /etc/nixos/configuration.nix
+{ config, pkgs, ... }:
+{
+  # Paquetes del sistema
+  environment.systemPackages = with pkgs; [
+    vim git ripgrep btop
+  ];
+
+  # Servicios
+  services.nginx.enable = true;
+  services.openssh.enable = true;
+
+  # Usuario
+  users.users.ana = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" ];
+  };
+}</code></pre>
+
+<p>Aplicas con <code>nixos-rebuild switch</code> y el sistema entero se ajusta. Si tu disco se muere, instalas NixOS en una máquina nueva, copias tu <code>configuration.nix</code>, corres rebuild, y tienes exactamente el mismo sistema. Cero configuración manual.</p>
+
+<h2>home-manager: tu home como código</h2>
+<p>Si en agosto versionaste tus dotfiles con Git o stow, <a href="https://github.com/nix-community/home-manager" target="_blank" rel="noopener">home-manager</a> es el siguiente nivel. En vez de symlinks, declaras tu configuración en Nix y él la genera:</p>
+
+<pre><code># home.nix
+{ pkgs, ... }:
+{
+  home.packages = with pkgs; [ ripgrep fd bat ];
+
+  programs.git = {
+    enable = true;
+    userName = "Ana";
+    userEmail = "ana@ejemplo.com";
+    aliases = { st = "status"; co = "checkout"; };
+  };
+
+  programs.bash.enable = true;
+}</code></pre>
+
+<p>Una línea aplica todo: <code>home-manager switch</code>. Tu <code>.gitconfig</code>, tus alias, tus paquetes — todo declarado en un solo archivo versionable.</p>
+
+<h2>Flakes: el modo moderno</h2>
+<p>Los <a href="https://nixos.wiki/wiki/Flakes" target="_blank" rel="noopener">flakes</a> son la forma moderna y reproducible de usar Nix. Un <code>flake.nix</code> declara tus entradas y salidas con un lockfile que pinta las versiones exactas:</p>
+
+<pre><code># Entorno de dev reproducible con una línea
+nix develop github:NixOS/nixpkgs/nixos-24.05#python3
+
+# Ejecuta un programa sin instalarlo
+nix run github:NixOS/nixpkgs#cowsay "hola"
+
+# Construye un proyecto definido en flake.nix
+nix build .#mi-app</code></pre>
+
+<p>Sin "funciona en mi máquina". El lockfile garantiza que tu colega en otro continente tenga las mismas versiones exactas que tú.</p>
+
+<h2>La curva de aprendizaje</h2>
+<blockquote>Nix tiene la curva de aprendizaje más empinada del ecosistema Linux. Pero una vez que lo internalizas, volver a una distro tradicional se siente como programar sin control de versiones.</blockquote>
+
+<p>El lenguaje Nix es raro (parece JSON con funciones), la documentación está fragmentada, y los errores pueden ser crípticos. Pero la comunidad es activa y hay recursos excelentes como <a href="https://nix.dev/" target="_blank" rel="noopener">nix.dev</a> y <a href="https://search.nixos.org/packages" target="_blank" rel="noopener">search.nixos.org</a>.</p>
+
+<p>Si te interesa la reproducibilidad total —desde el kernel hasta tu prompt— empieza por home-manager sobre tu distro actual. Cuando pique el bicho, migra a NixOS. Es el camino natural que muchos seguimos, y conecta directamente con la filosofía de versionar tu configuración que vimos en la sección de <a href="#" onclick="navigate('commands');return false;">Comandos</a>: cada paquete, cada alias, cada servicio — todo es código.</p>`
+    },
+    en:{
+      title:'Nix: Your System as Declarative Code',
+      excerpt:'Nix and NixOS treat your entire system as code: every package, config and service is declared in a reproducible file. Total reproducibility, instant rollback and a single command to clone your setup.',
+      content:`
+<p>In August we talked about <a href="#" onclick="navigate('blog');return false;">dotfiles</a>: versioning your config with Git. But what about the rest of the system? The packages you have installed, the services that run, your dev environment... all of that is also configuration, and in most distros it's impossible to reproduce exactly. <strong>Nix</strong> changes that: it treats your entire system as declarative code.</p>
+
+<h2>The idea: everything is a pure function</h2>
+<p>Nix is a package manager that installs every version of every package in its own unique directory inside <code>/nix/store</code> — for example, <code>/nix/store/a3b2c1-bash-5.2.15</code>. There's no shared <code>/usr/bin/bash</code>; each program sees exactly the dependencies it needs. Builds are <strong>pure functions</strong>: same inputs, same output, no side effects.</p>
+
+<h2>What Nix can manage</h2>
+<div class="art-chart">
+  <div class="bar-row"><span class="bar-label">System packages</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#e09f3e"></div></div><span class="bar-val">Total</span></div>
+  <div class="bar-row"><span class="bar-label">Dotfiles (home-manager)</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:#3ec9a7"></div></div><span class="bar-val">Your home</span></div>
+  <div class="bar-row"><span class="bar-label">Dev environments</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:#e06c60"></div></div><span class="bar-val">Repro</span></div>
+  <div class="bar-row"><span class="bar-label">Services (NixOS)</span><div class="bar-track"><div class="bar-fill" style="width:80%;background:#d4915e"></div></div><span class="bar-val">Systemd</span></div>
+  <div class="bar-row"><span class="bar-label">Users and groups</span><div class="bar-track"><div class="bar-fill" style="width:70%;background:#8cb369"></div></div><span class="bar-val">Declarative</span></div>
+  <div class="bar-row"><span class="bar-label">Secrets (sops-nix)</span><div class="bar-track"><div class="bar-fill" style="width:55%;background:#e09f3e"></div></div><span class="bar-val">Encrypted</span></div>
+</div>
+
+<h2>/nix/store and generations</h2>
+<p>Since every version lives in its own path in <code>/nix/store</code>, installing something new never overwrites the old one. Every change creates a <strong>generation</strong>. If something breaks, you go back to the previous generation with one command:</p>
+
+<pre><code># Roll back the system to the previous configuration
+nixos-rebuild switch --rollback
+
+# Roll back your user's package profile
+nix profile rollback</code></pre>
+
+<p>No "uninstall and pray". Every generation is immutable and always there. It's like having Time Machine for your operating system.</p>
+
+<h2>NixOS: the declarative distro</h2>
+<p><a href="https://github.com/NixOS/nixpkgs" target="_blank" rel="noopener">NixOS</a> is a Linux distribution where EVERYTHING —packages, services, users, networking, kernel— is declared in one file: <code>/etc/nixos/configuration.nix</code>. A minimal example:</p>
+
+<pre><code># /etc/nixos/configuration.nix
+{ config, pkgs, ... }:
+{
+  # System packages
+  environment.systemPackages = with pkgs; [
+    vim git ripgrep btop
+  ];
+
+  # Services
+  services.nginx.enable = true;
+  services.openssh.enable = true;
+
+  # User
+  users.users.ana = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" ];
+  };
+}</code></pre>
+
+<p>You apply it with <code>nixos-rebuild switch</code> and the entire system adjusts. If your disk dies, you install NixOS on a new machine, copy your <code>configuration.nix</code>, run rebuild, and you have the exact same system. Zero manual configuration.</p>
+
+<h2>home-manager: your home as code</h2>
+<p>If in August you versioned your dotfiles with Git or stow, <a href="https://github.com/nix-community/home-manager" target="_blank" rel="noopener">home-manager</a> is the next level. Instead of symlinks, you declare your config in Nix and it generates it:</p>
+
+<pre><code># home.nix
+{ pkgs, ... }:
+{
+  home.packages = with pkgs; [ ripgrep fd bat ];
+
+  programs.git = {
+    enable = true;
+    userName = "Ana";
+    userEmail = "ana@example.com";
+    aliases = { st = "status"; co = "checkout"; };
+  };
+
+  programs.bash.enable = true;
+}</code></pre>
+
+<p>One line applies everything: <code>home-manager switch</code>. Your <code>.gitconfig</code>, your aliases, your packages — all declared in a single versionable file.</p>
+
+<h2>Flakes: the modern way</h2>
+<p><a href="https://nixos.wiki/wiki/Flakes" target="_blank" rel="noopener">Flakes</a> are the modern, reproducible way to use Nix. A <code>flake.nix</code> declares your inputs and outputs with a lockfile that pins exact versions:</p>
+
+<pre><code># Reproducible dev environment with one line
+nix develop github:NixOS/nixpkgs/nixos-24.05#python3
+
+# Run a program without installing it
+nix run github:NixOS/nixpkgs#cowsay "hello"
+
+# Build a project defined in flake.nix
+nix build .#my-app</code></pre>
+
+<p>No more "works on my machine". The lockfile guarantees your colleague on another continent has the exact same versions as you.</p>
+
+<h2>The learning curve</h2>
+<blockquote>Nix has the steepest learning curve in the Linux ecosystem. But once it clicks, going back to a traditional distro feels like programming without version control.</blockquote>
+
+<p>The Nix language is unusual (looks like JSON with functions), documentation is fragmented, and errors can be cryptic. But the community is active and there are excellent resources like <a href="https://nix.dev/" target="_blank" rel="noopener">nix.dev</a> and <a href="https://search.nixos.org/packages" target="_blank" rel="noopener">search.nixos.org</a>.</p>
+
+<p>If you're interested in total reproducibility —from the kernel to your prompt— start with home-manager on your current distro. When the bug bites, migrate to NixOS. It's the natural path many of us followed, and it connects directly with the philosophy of versioning your config we saw in the <a href="#" onclick="navigate('commands');return false;">Commands</a> section: every package, every alias, every service — all code.</p>`
+    }
   }
-  
+
 ];
