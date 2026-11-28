@@ -910,5 +910,110 @@ chezmoi init --apply your-user</code></pre>
 
 <p>Every command in the <a href="#" onclick="navigate('commands');return false;">Commands</a> section can be wrapped in an alias inside your <code>.bashrc</code>. When you version that file, you're versioning your way of working with the terminal. And that, in the end, is versioning your productivity.</p>`
     }
+  }, 
+  /* ===================== SEPTEMBER 2026 ===================== */
+  {
+    tag:'ebpf', tagClass:'tag-ebpf', date:'2026-09-15',
+    es:{
+      title:'eBPF: Programas Dentro del Kernel',
+      excerpt:'eBPF te permite ejecutar programas sandboxed dentro del kernel de Linux sin escribir módulos. Es la tecnología detrás de Cilium, Falco y bpftrace, y está reescribiendo cómo se hacen observabilidad, red y seguridad.',
+      content:`
+<p>Tradicionalmente, si querías hacer algo dentro del kernel de Linux —interceptar una syscall, filtrar un paquete de red, medir latencia— tenías dos opciones: escribir un módulo del kernel (peligroso, puede tirar todo el sistema) o parchear el kernel y recompilar (lento, intratable). <strong>eBPF</strong> cambió eso: ahora puedes cargar programas pequeños y seguros que se ejecutan <em>dentro</em> del kernel, en un sandbox, sin tocar su código fuente.</p>
+
+<h2>Qué se hace con eBPF hoy</h2>
+<div class="art-chart">
+  <div class="bar-row"><span class="bar-label">Observabilidad</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#e09f3e"></div></div><span class="bar-val">Tracing</span></div>
+  <div class="bar-row"><span class="bar-label">Redes</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:#3ec9a7"></div></div><span class="bar-val">Filtro</span></div>
+  <div class="bar-row"><span class="bar-label">Seguridad</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:#e06c60"></div></div><span class="bar-val">Runtime</span></div>
+  <div class="bar-row"><span class="bar-label">Performance</span><div class="bar-track"><div class="bar-fill" style="width:80%;background:#d4915e"></div></div><span class="bar-val">Profiling</span></div>
+  <div class="bar-row"><span class="bar-label">Traza de syscalls</span><div class="bar-track"><div class="bar-fill" style="width:75%;background:#8cb369"></div></div><span class="bar-val">Audit</span></div>
+</div>
+
+<h2>Cómo funciona</h2>
+<p>eBPF (extended Berkeley Packet Filter) es una <strong>máquina virtual dentro del kernel</strong>. Escribes programas en un lenguaje assembly restrictivo (o los generas desde C con <code>clang</code>), el kernel los carga, un <strong>verifier</strong> comprueba que no puedan colgarse ni acceder a memoria prohibida, y luego un compilador JIT los ejecuta a velocidad nativa. Es seguro y rápido a la vez.</p>
+
+<p>El flujo: tú escribes un programa eBPF → el verifier lo aprueba → se adjunta a un "hook" (una syscall, un punto de red, un tracepoint) → se ejecuta cada vez que ese hook se dispara → los datos viajan a userspace vía <em>ring buffers</em> o <em>maps</em>.</p>
+
+<h2>bpftrace: el strace del futuro</h2>
+<p><a href="https://github.com/bpftrace/bpftrace" target="_blank" rel="noopener">bpftrace</a> es un lenguaje de alto nivel para escribir probes eBPF con una sola línea. Es lo que <code>strace</code> siempre quiso ser.</p>
+
+<pre><code># Contar cuántas veces cada proceso llama a open()
+bpftrace -e 'tracepoint:syscalls:sys_enter_openat { @[comm] = count(); }'
+
+# Medir latency de lectura por proceso
+bpftrace -e 'tracepoint:syscalls:sys_enter_readat { @[comm] = count(); }'
+
+# Ver quién abre qué archivo (trace completo)
+bpftrace -e 'tracepoint:syscalls:sys_enter_openat { printf("%s abre %s\\n", comm, str(args-&gt;filename)); }'</code></pre>
+
+<p>Sin parar el sistema, sin reiniciar, sin módulos. Cargas el probe, ves los datos, lo quitas.</p>
+
+<h2>Cilium: redes con eBPF</h2>
+<p><a href="https://github.com/cilium/cilium" target="_blank" rel="noopener">Cilium</a> reemplaza la lógica de red tradicional de Kubernetes con eBPF. En vez de iptables (lento y propenso a errores), Cilium programa el kernel directamente para filtrar paquetes, balancear carga y aplicar políticas de seguridad a velocidad de línea. GKE, AWS y EKS ya lo ofrecen como opción de red por defecto.</p>
+
+<h2>Falco: seguridad en runtime</h2>
+<p><a href="https://github.com/falcosecurity/falco" target="_blank" rel="noopener">Falco</a> usa eBPF para detectar comportamientos sospechosos en tiempo real: un shell abierto dentro de un contenedor, un archivo sensible leído, una conexión inesperada. Es como un IDS (intrusion detection system) pero vive dentro del kernel, así que ve todo sin overhead.</p>
+
+<pre><code># Falco detectando un shell dentro de un contenedor (regla típica)
+rule: Shell in Container
+  desc: Detect shell access inside a container
+  condition: container.id != "" and proc.name in (bash, sh, zsh)</code></pre>
+
+<h2>Por qué importa</h2>
+<blockquote>eBPF te dio un observatorio dentro del kernel sin reinicios, sin módulos y sin riesgo. Lo que antes requería un parche al kernel ahora es un programa cargado en milisegundos.</blockquote>
+
+<p>Si administras sistemas Linux en 2026, eBPF ya es parte de tu vida aunque no lo sepas — tu orquestador de contenedores probablemente lo usa por debajo. Las herramientas de la sección de <a href="#" onclick="navigate('commands');return false;">Comandos</a> como <code>ss</code>, <code>top</code> y <code>ps</code> te muestran lo que pasa en userspace; eBPF te muestra lo que pasa <strong>dentro</strong> del kernel. Es el siguiente nivel de visibilidad.</p>`
+    },
+    en:{
+      title:'eBPF: Programs Inside the Kernel',
+      excerpt:'eBPF lets you run sandboxed programs inside the Linux kernel without writing modules. It is the technology behind Cilium, Falco and bpftrace, and is rewriting how observability, networking and security are done.',
+      content:`
+<p>Traditionally, if you wanted to do something inside the Linux kernel —intercept a syscall, filter a network packet, measure latency— you had two options: write a kernel module (dangerous, can crash the whole system) or patch the kernel and recompile (slow, unwieldy). <strong>eBPF</strong> changed that: now you can load small, safe programs that run <em>inside</em> the kernel, in a sandbox, without touching its source code.</p>
+
+<h2>What eBPF is used for today</h2>
+<div class="art-chart">
+  <div class="bar-row"><span class="bar-label">Observability</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#e09f3e"></div></div><span class="bar-val">Tracing</span></div>
+  <div class="bar-row"><span class="bar-label">Networking</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:#3ec9a7"></div></div><span class="bar-val">Filter</span></div>
+  <div class="bar-row"><span class="bar-label">Security</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:#e06c60"></div></div><span class="bar-val">Runtime</span></div>
+  <div class="bar-row"><span class="bar-label">Performance</span><div class="bar-track"><div class="bar-fill" style="width:80%;background:#d4915e"></div></div><span class="bar-val">Profiling</span></div>
+  <div class="bar-row"><span class="bar-label">Syscall trace</span><div class="bar-track"><div class="bar-fill" style="width:75%;background:#8cb369"></div></div><span class="bar-val">Audit</span></div>
+</div>
+
+<h2>How it works</h2>
+<p>eBPF (extended Berkeley Packet Filter) is a <strong>virtual machine inside the kernel</strong>. You write programs in a restrictive assembly language (or generate them from C with <code>clang</code>), the kernel loads them, a <strong>verifier</strong> checks they can't hang or access forbidden memory, and then a JIT compiler runs them at native speed. It's safe and fast at the same time.</p>
+
+<p>The flow: you write an eBPF program → the verifier approves it → it attaches to a "hook" (a syscall, a network point, a tracepoint) → it runs every time that hook fires → data travels to userspace via <em>ring buffers</em> or <em>maps</em>.</p>
+
+<h2>bpftrace: the strace of the future</h2>
+<p><a href="https://github.com/bpftrace/bpftrace" target="_blank" rel="noopener">bpftrace</a> is a high-level language for writing eBPF probes in a single line. It's what <code>strace</code> always wanted to be.</p>
+
+<pre><code># Count how many times each process calls open()
+bpftrace -e 'tracepoint:syscalls:sys_enter_openat { @[comm] = count(); }'
+
+# Measure read latency per process
+bpftrace -e 'tracepoint:syscalls:sys_enter_readat { @[comm] = count(); }'
+
+# See who opens which file (full trace)
+bpftrace -e 'tracepoint:syscalls:sys_enter_openat { printf("%s opens %s\\n", comm, str(args-&gt;filename)); }'</code></pre>
+
+<p>Without stopping the system, without rebooting, without modules. You load the probe, see the data, remove it.</p>
+
+<h2>Cilium: networking with eBPF</h2>
+<p><a href="https://github.com/cilium/cilium" target="_blank" rel="noopener">Cilium</a> replaces traditional Kubernetes networking logic with eBPF. Instead of iptables (slow and error-prone), Cilium programs the kernel directly to filter packets, load balance and enforce security policies at line speed. GKE, AWS and EKS already offer it as a default networking option.</p>
+
+<h2>Falco: runtime security</h2>
+<p><a href="https://github.com/falcosecurity/falco" target="_blank" rel="noopener">Falco</a> uses eBPF to detect suspicious behavior in real time: a shell opened inside a container, a sensitive file read, an unexpected connection. It's like an IDS (intrusion detection system) but it lives inside the kernel, so it sees everything with no overhead.</p>
+
+<pre><code># Falco detecting a shell inside a container (typical rule)
+rule: Shell in Container
+  desc: Detect shell access inside a container
+  condition: container.id != "" and proc.name in (bash, sh, zsh)</code></pre>
+
+<h2>Why it matters</h2>
+<blockquote>eBPF gave you an observatory inside the kernel with no reboots, no modules and no risk. What used to require a kernel patch is now a program loaded in milliseconds.</blockquote>
+
+<p>If you administer Linux systems in 2026, eBPF is already part of your life even if you don't know it — your container orchestrator probably uses it under the hood. The tools in the <a href="#" onclick="navigate('commands');return false;">Commands</a> section like <code>ss</code>, <code>top</code> and <code>ps</code> show you what happens in userspace; eBPF shows you what happens <strong>inside</strong> the kernel. It's the next level of visibility.</p>`
+    }
   }
+  
 ];
