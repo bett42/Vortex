@@ -1208,6 +1208,182 @@ nix build .#my-app</code></pre>
 
 <p>If you're interested in total reproducibility —from the kernel to your prompt— start with home-manager on your current distro. When the bug bites, migrate to NixOS. It's the natural path many of us followed, and it connects directly with the philosophy of versioning your config we saw in the <a href="#" onclick="navigate('commands');return false;">Commands</a> section: every package, every alias, every service — all code.</p>`
     }
+  },
+  /* ===================== NOVEMBER 2026 ===================== */
+  {
+    tag:'ai', tagClass:'tag-ai', date:'2026-11-28',
+    es:{
+      title:'IA Local en la Terminal: LLMs sin Nube',
+      excerpt:'ollama, aider y llm traen modelos de lenguaje a tu terminal sin enviar datos a la nube. Cómo correr LLMs localmente, integrarlos con tu flujo de comandos y mantener tu código privado.',
+      content:`
+<p>En 2026, la IA generativa dejó de ser algo que solo pasa en el navegador. Tus modelos favoritos —Llama, Phi, Qwen— pueden correr <strong>dentro de tu terminal</strong>, sin enviar ni un byte a la nube. Eso significa privacidad total, costo cero por token, y la capacidad de trabajar offline. Y lo mejor: se integran con el mismo flujo de pipes y composición que vimos en <a href="#" onclick="navigate('blog');return false;">el artículo de pipes</a>.</p>
+
+<h2>Por qué correr IA localmente</h2>
+<div class="art-chart">
+  <div class="bar-row"><span class="bar-label">Privacidad</span><div class="bar-track"><div class="bar-fill" style="width:98%;background:#e09f3e"></div></div><span class="bar-val">Tu data</span></div>
+  <div class="bar-row"><span class="bar-label">Costo</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#3ec9a7"></div></div><span class="bar-val">0/token</span></div>
+  <div class="bar-row"><span class="bar-label">Offline</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:#e06c60"></div></div><span class="bar-val">Sin red</span></div>
+  <div class="bar-row"><span class="bar-label">Latencia</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:#d4915e"></div></div><span class="bar-val">Instant</span></div>
+  <div class="bar-row"><span class="bar-label">Sin rate limits</span><div class="bar-track"><div class="bar-fill" style="width:80%;background:#8cb369"></div></div><span class="bar-val">Ilimitado</span></div>
+</div>
+
+<h2>ollama: el runtime más fácil</h2>
+<p><a href="https://github.com/ollama/ollama" target="_blank" rel="noopener">ollama</a> es a los LLMs lo que Docker a los contenedores: un empaquetador que te oculta la complejidad. Descargas un modelo con un comando y lo corres con otro. Sin Python, sin CUDA toolchain, sin compilar nada.</p>
+
+<pre><code># Instalar (una línea)
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Descargar un modelo pequeño y rápido
+ollama pull llama3.2
+
+# Correrlo en modo interactivo
+ollama run llama3.2
+
+# Generar texto desde un prompt directo
+ollama run llama3.2 "explica qué hace grep -rn en una línea"</code></pre>
+
+<p>ollama expone una API local en <code>localhost:11434</code>, así que cualquier herramienta que hable HTTP puede usar tus modelos: editores, scripts, otros CLIs.</p>
+
+<h2>llama.cpp: el motor que lo arranca todo</h2>
+<p>Debajo de ollama (y de casi todo el ecosistema local) está <a href="https://github.com/ggerganov/llama.cpp" target="_blank" rel="noopener">llama.cpp</a>: una implementación en C/C++ que corre LLMs en CPU, GPU o ambos, sin depender de PyTorch. Su aportación clave fue la cuantización — comprimir modelos de 16 bits a 4 bits para que quepan en RAM consumer y sigan siendo útiles.</p>
+
+<blockquote>Un modelo de 7B parámetros en 4-bit ocupa ~4 GB de RAM. Cabe en un portátil de hace 4 años.</blockquote>
+
+<h2>llm: pipes con inteligencia</h2>
+<p><a href="https://github.com/simonw/llm" target="_blank" rel="noopener">llm</a> (por Simon Willison) es la pieza que une la IA con la filosofía Unix. Es un CLI que toma texto de stdin y devuelve texto a stdout — es decir, se integra con pipes como cualquier otro comando.</p>
+
+<pre><code># Explicar un error de log
+tail /var/log/syslog | llm "¿qué significa este error?"
+
+# Revisar un diff de git
+git diff | llm "revisa este cambio y dime si hay bugs"
+
+# Generar un comando y ejecutarlo (con cuidado)
+llm "comando para encontrar archivos modificados hoy" | sh
+
+# Resumir la salida de un comando largo
+journalctl -u nginx --since "1 hour ago" | llm "resume los problemas"</code></pre>
+
+<p>Esto es composition en estado puro: <code>llm</code> es un filtro más en tu pipeline, como <code>grep</code> o <code>awk</code>, pero que "entiende" lo que pasa por él.</p>
+
+<h2>aider: pair programming con IA</h2>
+<p><a href="https://github.com/Aider-AI/aider" target="_blank" rel="noopener">aider</a> es un pair programmer que vive en tu terminal. Lo lanzas dentro de un repo de git, le describes un cambio en lenguaje natural, y él edita los archivos, hace el commit con un mensaje autogenerado y te muestra el diff para aprobar.</p>
+
+<pre><code># Instalar
+pip install aider-chat
+
+# Lanzar dentro de un repo (usa tu API key o ollama local)
+aider --model ollama/llama3.2
+
+# Dentro de aider:
+&gt; añade manejo de errores a la función fetch_user en src/api.py
+&gt; refactoriza database.py para usar connection pool
+&gt; /commit</code></pre>
+
+<p>aider puede trabajar con modelos locales vía ollama, así que tu código fuente nunca sale de tu máquina. Para repos privados o sensibles, esto es no negociable.</p>
+
+<h2>Qué hardware necesitas</h2>
+<ul>
+  <li><strong>7B parámetros (Llama 3.2, Phi-3):</strong> 8 GB RAM. Corre en CPU, ~10 tokens/seg.</li>
+  <li><strong>13B parámetros:</strong> 16 GB RAM. CPU viable, mejor con GPU.</li>
+  <li><strong>70B parámetros:</strong> 48 GB RAM/VRAM. Necesitas GPU seria (Mac Studio, servidor).</li>
+</ul>
+
+<p>La buena noticia: los modelos de 7B de 2026 son mejores que los de 70B de 2023. Para tareas de terminal —explicar comandos, revisar diffs, generar scripts— un 7B local basta y sobra.</p>
+
+<h2>Privacidad: la ventaja real</h2>
+<blockquote>Cuando mandas tu código a una API en la nube, no sabes quién lo ve, dónde se guarda ni durante cuánto. Cuando corres el modelo localmente, la respuesta es simple: nadie.</blockquote>
+
+<p>Para empresas con código propietario, equipos de seguridad que analizan logs sensibles, o desarrolladores que simplemente valoran su privacidad, la IA local no es un lujo — es un requisito. Y en 2026, la barrera de entrada bajó a un comando: <code>ollama pull</code>.</p>
+
+<p>La IA en la terminal no reemplaza los comandos que ya conoces — los <strong>amplifica</strong>. Un <code>grep</code> bien construido sigue siendo más rápido que cualquier LLM para buscar texto literal. Pero combinar <code>grep</code> + <code>llm</code> en un pipe te da lo mejor de ambos mundos: la velocidad de Unix y la comprensión del lenguaje. Esa es la terminal de 2026, y las herramientas de la sección de <a href="#" onclick="navigate('commands');return false;">Comandos</a> son su base.</p>`
+    },
+    en:{
+      title:'Local AI in the Terminal: LLMs Without Cloud',
+      excerpt:'ollama, aider and llm bring language models to your terminal without sending data to the cloud. How to run LLMs locally, integrate them with your command flow and keep your code private.',
+      content:`
+<p>In 2026, generative AI stopped being something that only happens in the browser. Your favorite models —Llama, Phi, Qwen— can run <strong>inside your terminal</strong>, without sending a single byte to the cloud. That means total privacy, zero per-token cost, and the ability to work offline. And the best part: they integrate with the same pipe and composition flow we saw in <a href="#" onclick="navigate('blog');return false;">the pipes article</a>.</p>
+
+<h2>Why run AI locally</h2>
+<div class="art-chart">
+  <div class="bar-row"><span class="bar-label">Privacy</span><div class="bar-track"><div class="bar-fill" style="width:98%;background:#e09f3e"></div></div><span class="bar-val">Your data</span></div>
+  <div class="bar-row"><span class="bar-label">Cost</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#3ec9a7"></div></div><span class="bar-val">0/token</span></div>
+  <div class="bar-row"><span class="bar-label">Offline</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:#e06c60"></div></div><span class="bar-val">No net</span></div>
+  <div class="bar-row"><span class="bar-label">Latency</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:#d4915e"></div></div><span class="bar-val">Instant</span></div>
+  <div class="bar-row"><span class="bar-label">No rate limits</span><div class="bar-track"><div class="bar-fill" style="width:80%;background:#8cb369"></div></div><span class="bar-val">Unlimited</span></div>
+</div>
+
+<h2>ollama: the easiest runtime</h2>
+<p><a href="https://github.com/ollama/ollama" target="_blank" rel="noopener">ollama</a> is to LLMs what Docker is to containers: a packager that hides complexity from you. You download a model with one command and run it with another. No Python, no CUDA toolchain, no compiling.</p>
+
+<pre><code># Install (one line)
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Download a small fast model
+ollama pull llama3.2
+
+# Run it interactively
+ollama run llama3.2
+
+# Generate text from a direct prompt
+ollama run llama3.2 "explain what grep -rn does in one line"</code></pre>
+
+<p>ollama exposes a local API at <code>localhost:11434</code>, so any tool that speaks HTTP can use your models: editors, scripts, other CLIs.</p>
+
+<h2>llama.cpp: the engine underneath it all</h2>
+<p>Under ollama (and almost the entire local ecosystem) is <a href="https://github.com/ggerganov/llama.cpp" target="_blank" rel="noopener">llama.cpp</a>: a C/C++ implementation that runs LLMs on CPU, GPU or both, without depending on PyTorch. Its key contribution was quantization — compressing 16-bit models to 4-bit so they fit in consumer RAM and remain useful.</p>
+
+<blockquote>A 7B parameter model in 4-bit takes ~4 GB of RAM. It fits on a 4-year-old laptop.</blockquote>
+
+<h2>llm: pipes with intelligence</h2>
+<p><a href="https://github.com/simonw/llm" target="_blank" rel="noopener">llm</a> (by Simon Willison) is the piece that connects AI with the Unix philosophy. It's a CLI that takes text from stdin and returns text to stdout — meaning it integrates with pipes like any other command.</p>
+
+<pre><code># Explain a log error
+tail /var/log/syslog | llm "what does this error mean?"
+
+# Review a git diff
+git diff | llm "review this change and tell me if there are bugs"
+
+# Generate a command and run it (carefully)
+llm "command to find files modified today" | sh
+
+# Summarize a long command's output
+journalctl -u nginx --since "1 hour ago" | llm "summarize the problems"</code></pre>
+
+<p>This is composition in its purest form: <code>llm</code> is just another filter in your pipeline, like <code>grep</code> or <code>awk</code>, but one that "understands" what flows through it.</p>
+
+<h2>aider: AI pair programming</h2>
+<p><a href="https://github.com/Aider-AI/aider" target="_blank" rel="noopener">aider</a> is a pair programmer that lives in your terminal. You launch it inside a git repo, describe a change in natural language, and it edits files, makes the commit with an auto-generated message, and shows you the diff to approve.</p>
+
+<pre><code># Install
+pip install aider-chat
+
+# Launch inside a repo (uses your API key or local ollama)
+aider --model ollama/llama3.2
+
+# Inside aider:
+&gt; add error handling to the fetch_user function in src/api.py
+&gt; refactor database.py to use a connection pool
+&gt; /commit</code></pre>
+
+<p>aider can work with local models via ollama, so your source code never leaves your machine. For private or sensitive repos, this is non-negotiable.</p>
+
+<h2>What hardware you need</h2>
+<ul>
+  <li><strong>7B parameters (Llama 3.2, Phi-3):</strong> 8 GB RAM. Runs on CPU, ~10 tokens/sec.</li>
+  <li><strong>13B parameters:</strong> 16 GB RAM. CPU viable, better with GPU.</li>
+  <li><strong>70B parameters:</strong> 48 GB RAM/VRAM. You need serious GPU (Mac Studio, server).</li>
+</ul>
+
+<p>The good news: 7B models in 2026 are better than 70B models from 2023. For terminal tasks —explaining commands, reviewing diffs, generating scripts— a local 7B is more than enough.</p>
+
+<h2>Privacy: the real advantage</h2>
+<blockquote>When you send your code to a cloud API, you don't know who sees it, where it's stored or for how long. When you run the model locally, the answer is simple: nobody.</blockquote>
+
+<p>For companies with proprietary code, security teams analyzing sensitive logs, or developers who simply value their privacy, local AI isn't a luxury — it's a requirement. And in 2026, the entry barrier dropped to one command: <code>ollama pull</code>.</p>
+
+<p>AI in the terminal doesn't replace the commands you already know — it <strong>amplifies</strong> them. A well-crafted <code>grep</code> is still faster than any LLM for searching literal text. But combining <code>grep</code> + <code>llm</code> in a pipe gives you the best of both worlds: Unix speed and language comprehension. That's the terminal of 2026, and the tools in the <a href="#" onclick="navigate('commands');return false;">Commands</a> section are its foundation.</p>`
+    }
   }
 
 ];
